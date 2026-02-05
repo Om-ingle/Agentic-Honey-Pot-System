@@ -1,0 +1,14 @@
+{
+  "sessionId": "demo-session-001",
+  "message": {
+    "sender": "user",
+    "text": "URGENT! Your bank account will be blocked. Verify immediately by sending your account number and OTP to 9876543210!",
+    "timestamp": 1770318855000
+  },
+  "conversationHistory": [],
+  "metadata": {
+    "channel": "sms",
+    "language": "en",
+    "locale": "en-US"
+  }
+}
