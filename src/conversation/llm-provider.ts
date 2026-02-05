@@ -90,6 +90,17 @@ export class LLMProvider {
       // Check rate limits
       if (!this.rateLimitTracker.canMakeRequest()) {
         const waitTime = this.rateLimitTracker.getWaitTime();
+
+        // Fail fast if wait time is too long (to prevent API timeouts)
+        if (waitTime > 5000) {
+          // Reject immediately so fallbacks can take over
+          const request = this.requestQueue.shift();
+          if (request) {
+            request.reject(new Error('Rate limit exceeded (Fail Fast)'));
+          }
+          continue;
+        }
+
         console.log(`Rate limit reached, waiting ${waitTime}ms`);
         await this.sleep(waitTime);
         continue;

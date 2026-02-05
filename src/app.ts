@@ -96,7 +96,7 @@ export class HoneypotApplication {
 
       const llmProvider = new LLMProvider({
         apiKey: geminiApiKey || 'dummy-key',
-        model: 'gemini-2.5-flash',
+        model: 'gemini-1.5-flash',
         baseUrl: 'https://generativelanguage.googleapis.com',
         rateLimit: {
           requestsPerMinute: 14,
