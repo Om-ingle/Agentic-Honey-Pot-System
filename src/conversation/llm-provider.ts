@@ -91,15 +91,7 @@ export class LLMProvider {
       if (!this.rateLimitTracker.canMakeRequest()) {
         const waitTime = this.rateLimitTracker.getWaitTime();
 
-        // Fail fast if wait time is too long (to prevent API timeouts)
-        if (waitTime > 5000) {
-          // Reject immediately so fallbacks can take over
-          const request = this.requestQueue.shift();
-          if (request) {
-            request.reject(new Error('Rate limit exceeded (Fail Fast)'));
-          }
-          continue;
-        }
+
 
         console.log(`Rate limit reached, waiting ${waitTime}ms`);
         await this.sleep(waitTime);
@@ -151,9 +143,9 @@ export class LLMProvider {
   }
 
   /**
-   * Call Gemini API
+   * Call Gemini API with Exponential Backoff
    */
-  private async callGeminiAPI(prompt: string, options: LLMGenerationOptions): Promise<LLMResponse> {
+  private async callGeminiAPI(prompt: string, options: LLMGenerationOptions, retryCount = 0): Promise<LLMResponse> {
     const requestBody = {
       contents: [{
         parts: [{
@@ -183,6 +175,19 @@ export class LLMProvider {
       });
 
       clearTimeout(timeoutId);
+
+      // Handle Rate Limits (429) & Server Errors (503/500)
+      if (response.status === 429 || response.status === 503) {
+        if (retryCount < this.config.retryAttempts) {
+          // Exponential Backoff: 1s, 2s, 4s... + Jitter
+          const attempt = retryCount + 1;
+          const waitTime = Math.pow(2, attempt) * 1000 + Math.random() * 500;
+          console.warn(`Rate limit hit (${response.status}). Retrying in ${Math.round(waitTime)}ms...`);
+
+          await this.sleep(waitTime);
+          return this.callGeminiAPI(prompt, options, attempt);
+        }
+      }
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({})) as any;
@@ -226,6 +231,7 @@ export class LLMProvider {
     } catch (error) {
       clearTimeout(timeoutId);
 
+      // Special handling for AbortError (Timeouts)
       if ((error as any).name === 'AbortError') {
         throw new Error('Request timeout');
       }
